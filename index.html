@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIプロンプト生成ツール — note & Threads</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0d0d0d;
+  --surface: #161616;
+  --surface2: #1e1e1e;
+  --border: #2a2a2a;
+  --border2: #3a3a3a;
+  --text: #f0f0f0;
+  --muted: #888;
+  --accent: #c8f04a;
+  --accent-dim: #a8cc35;
+  --accent-bg: rgba(200,240,74,0.08);
+  --note-color: #4af0c8;
+  --threads-color: #f04a8f;
+  --radius: 10px;
+  --radius-lg: 16px;
+}
+
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 0;
+}
+
+header {
+  border-bottom: 1px solid var(--border);
+  padding: 1.5rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  color: var(--accent);
+  letter-spacing: 0.05em;
+}
+
+.badge {
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border2);
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 3rem 2rem 6rem;
+}
+
+.hero { margin-bottom: 3rem; }
+
+.hero h1 {
+  font-size: clamp(24px, 4vw, 36px);
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 0.75rem;
+}
+
+.hero h1 span { color: var(--accent); }
+
+.hero p {
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.field-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+  letter-spacing: 0.04em;
+  font-family: 'DM Mono', monospace;
+}
+
+select, input[type="text"], textarea {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 14px;
+  padding: 10px 14px;
+  outline: none;
+  transition: border-color 0.2s;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+select:focus, input[type="text"]:focus, textarea:focus {
+  border-color: var(--accent);
+}
+
+select {
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 540px) {
+  .grid-2 { grid-template-columns: 1fr; }
+}
+
+.field { margin-bottom: 12px; }
+.field:last-child { margin-bottom: 0; }
+textarea { resize: vertical; min-height: 80px; }
+
+.generate-btn {
+  width: 100%;
+  padding: 14px;
+  background: var(--accent);
+  color: #0d0d0d;
+  border: none;
+  border-radius: var(--radius);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+  margin-top: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.generate-btn:hover { background: var(--accent-dim); }
+.generate-btn:active { transform: scale(0.99); }
+.generate-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.results { display: none; margin-top: 1.5rem; }
+
+.tab-bar {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 1rem;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px;
+}
+
+.tab {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tab.active-note { background: rgba(74,240,200,0.12); color: var(--note-color); }
+.tab.active-threads { background: rgba(240,74,143,0.12); color: var(--threads-color); }
+
+.output-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.output-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.output-title {
+  font-size: 12px;
+  font-family: 'DM Mono', monospace;
+  color: var(--muted);
+}
+
+.copy-btn {
+  font-size: 12px;
+  padding: 5px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  transition: border-color 0.15s, background 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+.copy-btn.copied { border-color: var(--note-color); color: var(--note-color); }
+
+.output-body {
+  padding: 1.25rem 1.5rem;
+  font-size: 14px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+}
+
+.char-count {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+}
+
+.tip {
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--accent-bg);
+  border: 1px solid rgba(200,240,74,0.2);
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.tip strong { color: var(--accent); font-weight: 500; }
+
+footer {
+  text-align: center;
+  padding: 2rem;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  font-family: 'DM Mono', monospace;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">PROMPT.GEN</span>
+  <span class="badge">note & Threads 対応</span>
+</header>
+
+<main>
+  <div class="hero">
+    <h1>AIプロンプトを<br><span>1秒で</span>生成する</h1>
+    <p>テーマを入れるだけで、note記事とThreads投稿に最適化されたプロンプトを自動生成。そのままClaude・ChatGPTに貼り付けて使えます。</p>
+  </div>
+
+  <div class="card">
+    <div class="grid-2">
+      <div>
+        <p class="field-label">ジャンル</p>
+        <select id="genre">
+          <option value="副業・お金">副業・お金</option>
+          <option value="AI・ChatGPT活用">AI・ChatGPT活用</option>
+          <option value="仕事術・生産性">仕事術・生産性</option>
+          <option value="健康・ダイエット">健康・ダイエット</option>
+          <option value="投資・資産形成">投資・資産形成</option>
+          <option value="ライフスタイル">ライフスタイル</option>
+        </select>
+      </div>
+      <div>
+        <p class="field-label">ターゲット読者</p>
+        <select id="target">
+          <option value="副業を始めたい会社員">副業を始めたい会社員</option>
+          <option value="AIを使いこなしたい初心者">AIを使いこなしたい初心者</option>
+          <option value="お金の不安を解消したい20〜30代">お金の不安を解消したい20〜30代</option>
+          <option value="時間を節約したいビジネスパーソン">時間を節約したいビジネスパーソン</option>
+          <option value="主婦・主夫で収入を増やしたい人">主婦・主夫で収入を増やしたい人</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <p class="field-label">テーマ・キーワード</p>
+      <input type="text" id="theme" placeholder="例：月5万円稼ぐ方法、ChatGPTで時短、節約術..." />
+    </div>
+    <div class="field">
+      <p class="field-label">補足・こだわり（任意）</p>
+      <textarea id="extra" placeholder="例：体験談を入れたい、箇条書きで読みやすくしたい、初心者向けにやさしい言葉で..."></textarea>
+    </div>
+    <button class="generate-btn" id="genBtn" onclick="generate()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      プロンプトを生成する
+    </button>
+  </div>
+
+  <div class="results" id="results">
+    <div class="tab-bar">
+      <button class="tab active-note" id="tab-note" onclick="switchTab('note')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        note記事用
+      </button>
+      <button class="tab" id="tab-threads" onclick="switchTab('threads')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Threads用
+      </button>
+    </div>
+
+    <div id="panel-note">
+      <div class="output-card">
+        <div class="output-header">
+          <span class="output-title">NOTE_ARTICLE_PROMPT.txt</span>
+          <button class="copy-btn" id="copy-note-btn" onclick="copyText('note-out', 'copy-note-btn')">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            コピー
+          </button>
+        </div>
+        <div class="output-body" id="note-out"></div>
+        <div class="char-count" id="note-count"></div>
+      </div>
+    </div>
+
+    <div id="panel-threads" style="display:none">
+      <div class="output-card">
+        <div class="output-header">
+          <span class="output-title">THREADS_POST_PROMPT.txt</span>
+          <button class="copy-btn" id="copy-threads-btn" onclick="copyText('threads-out', 'copy-threads-btn')">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            コピー
+          </button>
+        </div>
+        <div class="output-body" id="threads-out"></div>
+        <div class="char-count" id="threads-count"></div>
+      </div>
+    </div>
+
+    <div class="tip">
+      <strong>使い方：</strong> 上のプロンプトをコピーして、Claude または ChatGPT に貼り付けるだけ。すぐに記事・投稿文が生成されます。
+    </div>
+  </div>
+</main>
+
+<footer>&copy; 2026 PROMPT.GEN — note & Threads 用AIプロンプト生成ツール</footer>
+
+<script>
+function switchTab(tab) {
+  const isNote = tab === 'note';
+  document.getElementById('panel-note').style.display = isNote ? 'block' : 'none';
+  document.getElementById('panel-threads').style.display = isNote ? 'none' : 'block';
+  document.getElementById('tab-note').className = 'tab' + (isNote ? ' active-note' : '');
+  document.getElementById('tab-threads').className = 'tab' + (!isNote ? ' active-threads' : '');
+}
+
+function copyText(id, btnId) {
+  const text = document.getElementById(id).innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById(btnId);
+    btn.classList.add('copied');
+    btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> コピー済み';
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> コピー';
+    }, 2000);
+  });
+}
+
+function generateNotePrompt(genre, target, theme, extra) {
+  let prompt = `あなたはnoteで人気の${genre}ジャンルのライターです。
+以下の条件で、読者の心をつかむnote記事を1本書いてください。
+
+【テーマ】${theme}
+【ターゲット読者】${target}
+【ジャンル】${genre}
+
+【記事の条件】
+- 文字数：2000〜3000字
+- 構成：導入（共感・問題提起）→ 本文（具体的なノウハウ・体験談）→ まとめ（行動を促す）
+- 見出し（h2/h3）を3〜5個使い、読みやすく区切る
+- 具体的な数字・事例・エピソードを最低3つ含める
+- 読者への問いかけを2〜3箇所に入れ、自分ごと化させる
+- 最初の3行で「この記事を読むべき理由」が伝わるようにする
+- 最後に「スキ・フォローで応援してください」などのCTAを自然に入れる
+
+【トーン】
+- ${target}に寄り添う、親しみやすい口調
+- 専門用語は使わず、中学生でもわかる表現
+- 「〜ですよね」「〜しませんか？」など共感フレーズを活用`;
+
+  if (extra) {
+    prompt += `\n\n【追加の要望】\n${extra}`;
+  }
+
+  return prompt;
+}
+
+function generateThreadsPrompt(genre, target, theme, extra) {
+  let prompt = `あなたはThreadsでバズる投稿を作るSNSライターです。
+以下の条件で、Threads投稿文を5パターン作成してください。
+
+【テーマ】${theme}
+【ターゲット】${target}
+【ジャンル】${genre}
+
+【投稿の条件】
+- 各投稿は150字以内
+- 1行目でスクロールを止めるインパクトのある一言を入れる
+- 共感・驚き・学びのいずれかの感情を引き出す
+- 最後に行動を促す一言（保存して・フォローして・試してみて等）
+- 絵文字は1〜2個まで、使いすぎない
+- 改行を効果的に使い、テンポよく読めるようにする
+- ハッシュタグを2〜3個提案する
+
+【トーン】
+- ${target}が「これ自分のことだ」と思える表現
+- 断言系・問いかけ系・ストーリー系をバランスよく混ぜる`;
+
+  if (extra) {
+    prompt += `\n\n【追加の要望】\n${extra}`;
+  }
+
+  return prompt;
+}
+
+function generate() {
+  const theme = document.getElementById('theme').value.trim();
+  if (!theme) { alert('テーマ・キーワードを入力してください'); return; }
+
+  const genre = document.getElementById('genre').value;
+  const target = document.getElementById('target').value;
+  const extra = document.getElementById('extra').value.trim();
+
+  const notePrompt = generateNotePrompt(genre, target, theme, extra);
+  const threadsPrompt = generateThreadsPrompt(genre, target, theme, extra);
+
+  document.getElementById('note-out').innerText = notePrompt;
+  document.getElementById('threads-out').innerText = threadsPrompt;
+  document.getElementById('note-count').innerText = notePrompt.length + ' 文字';
+  document.getElementById('threads-count').innerText = threadsPrompt.length + ' 文字';
+  document.getElementById('results').style.display = 'block';
+  switchTab('note');
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
